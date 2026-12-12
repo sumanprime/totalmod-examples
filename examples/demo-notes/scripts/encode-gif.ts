@@ -8,7 +8,8 @@ import { PNG } from "pngjs";
 const { applyPalette, GIFEncoder, quantize } = gifenc;
 
 const frames = join(import.meta.dirname, "..", "test-results", "demo-frames");
-const out = join(import.meta.dirname, "..", "..", "..", "docs", "media", "request-a-feature.gif");
+// The totalmod repo's README shows a copy of this file, at docs/media/request-a-feature.gif.
+const out = join(import.meta.dirname, "..", "media", "request-a-feature.gif");
 const files = readdirSync(frames)
   .filter((f) => f.endsWith(".png"))
   .sort();
