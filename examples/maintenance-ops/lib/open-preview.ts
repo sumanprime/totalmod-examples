@@ -3,11 +3,13 @@
 // real user record is involved.
 import { verifyPreviewToken } from "@totalmod/core";
 import { and, eq } from "drizzle-orm";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { defaultTenantId, startSession } from "./auth";
 import { getDb } from "./db";
 import { users } from "./db/schema";
 import { getMode } from "./mode";
+import { ROUND_COOKIE } from "./scripted-feature";
 
 const MESSAGES = {
   expired: "This preview link has expired. Open the latest one from the request panel in the app.",
@@ -15,7 +17,8 @@ const MESSAGES = {
   malformed: "This preview link is not valid.",
 };
 
-export async function openPreview(request: Request): Promise<Response> {
+/** `round` is the fix round the link was built for (the scripted demo puts it in the path). */
+export async function openPreview(request: Request, round = 0): Promise<Response> {
   if (getMode() !== "mock") return new Response("Not found.", { status: 404 });
 
   const token = new URL(request.url).searchParams.get("token") ?? "";
@@ -41,5 +44,11 @@ export async function openPreview(request: Request): Promise<Response> {
   const user = match ?? fallback;
   if (!user) return new Response("No mock users are seeded.", { status: 500 });
   await startSession(user.id);
+  (await cookies()).set(ROUND_COOKIE, String(round), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+  });
   redirect("/work-orders");
 }
