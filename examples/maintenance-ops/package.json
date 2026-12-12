@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node scripts/migrate.ts",
     "db:seed": "node scripts/seed.ts",
-    "demo:run": "next build && playwright test"
+    "demo:run": "next build && playwright test",
+    "demo:gif": "next build && cross-env RECORD_DEMO=1 playwright test && node scripts/encode-gif.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.11",
@@ -32,9 +33,12 @@
   "devDependencies": {
     "@electric-sql/pglite-socket": "0.2.14",
     "@playwright/test": "1.64.1",
+    "@types/pngjs": "6.0.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "cross-env": "10.1.0",
-    "drizzle-kit": "0.31.11"
+    "drizzle-kit": "0.31.11",
+    "gifenc": "1.0.3",
+    "pngjs": "7.0.0"
   }
 }

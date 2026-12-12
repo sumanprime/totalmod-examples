@@ -1,8 +1,9 @@
 // The three demos from the README, run end to end against the scripted demo (`pnpm demo:run`).
 // Writes what happened to .demo-run/results.json: questions asked, fix rounds, timings, the flag
-// stages and who could see the feature at each one.
+// stages and who could see the feature at each one. With RECORD_DEMO=1 it also saves captioned
+// frames for the README GIF (`pnpm demo:gif`).
 import { createHmac } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { hashRequester } from "@totalmod/core";
@@ -33,6 +34,34 @@ const DEMO_3 =
 const USERS = { maya: "user-fm", tomas: "user-tech", priya: "user-admin" } as const;
 const NAMES = { maya: "Maya Chen", tomas: "Tomas Reyes", priya: "Priya Nair" } as const;
 
+const RECORD = process.env.RECORD_DEMO === "1";
+const FRAMES = join(RUN_DIR, "frames");
+if (RECORD) {
+  rmSync(FRAMES, { recursive: true, force: true });
+  mkdirSync(FRAMES, { recursive: true });
+  test.use({ viewport: { width: 1100, height: 680 } });
+}
+
+let frame = 0;
+/** One captioned frame of the GIF. Does nothing unless RECORD_DEMO=1. */
+async function shot(page: Page, caption: string) {
+  if (!RECORD) return;
+  await page.evaluate((text) => {
+    document.getElementById("demo-caption")?.remove();
+    const el = document.createElement("div");
+    el.id = "demo-caption";
+    el.textContent = text;
+    el.style.cssText =
+      "position:fixed;left:16px;bottom:16px;z-index:2147483647;" +
+      "background:#111;color:#fff;font:600 17px system-ui,sans-serif;padding:10px 18px;" +
+      "border-radius:999px;box-shadow:0 6px 24px rgba(0,0,0,.25);white-space:nowrap";
+    document.body.append(el);
+  }, caption);
+  frame += 1;
+  await page.screenshot({ path: join(FRAMES, `${String(frame).padStart(2, "0")}.png`) });
+  await page.evaluate(() => document.getElementById("demo-caption")?.remove());
+}
+
 const results: Record<string, unknown> = { startedAt: new Date().toISOString() };
 function save() {
   writeFileSync(join(RUN_DIR, "results.json"), `${JSON.stringify(results, null, 2)}\n`);
@@ -40,8 +69,14 @@ function save() {
 
 test.describe.configure({ mode: "serial" });
 
+function newPage(browser: Browser): Promise<Page> {
+  return browser
+    .newContext(RECORD ? { viewport: { width: 1100, height: 680 } } : {})
+    .then((context) => context.newPage());
+}
+
 async function signIn(browser: Browser, who: keyof typeof NAMES): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
+  const page = await newPage(browser);
   await page.goto("/signin");
   await page.getByRole("button", { name: new RegExp(NAMES[who]) }).click();
   await page.waitForURL("**/work-orders");
@@ -96,8 +131,8 @@ async function waitForStatus(page: Page, reqId: string, status: string) {
 }
 
 /** Opens the "Try it" link in its own browser, like the requester's new tab. */
-async function overdueRows(browser: Browser, href: string) {
-  const preview = await (await browser.newContext()).newPage();
+async function overdueRows(browser: Browser, href: string, caption: string) {
+  const preview = await newPage(browser);
   await preview.goto(href);
   await expect(preview.getByRole("status")).toContainText("Preview with mock data");
   await preview.getByRole("link", { name: "Weekly maintenance" }).click();
@@ -115,6 +150,7 @@ async function overdueRows(browser: Browser, href: string) {
     }),
   );
   await preview.screenshot({ path: join(RUN_DIR, `preview-${Date.now()}.png`), fullPage: true });
+  await shot(preview, caption);
   await preview.context().close();
   return rows;
 }
@@ -128,6 +164,7 @@ test("demo 1: request to merged code", async ({ browser }) => {
   await page.getByRole("button", { name: "Request a feature" }).click();
   const dialog = page.getByRole("dialog", { name: "Request a feature" });
   await dialog.getByLabel("What would make this app better for you?").fill(DEMO_1);
+  await shot(page, "1. A facility manager asks for a feature in her own words");
   const created = page.waitForResponse(
     (r) => r.url().endsWith("/api/totalmod/requests") && r.request().method() === "POST",
   );
@@ -138,32 +175,37 @@ test("demo 1: request to merged code", async ({ browser }) => {
 
   await dialog.getByRole("radio", { name: "All vehicles" }).check();
   await dialog.getByRole("radio", { name: "This week and the next 3 weeks" }).check();
+  await shot(page, "2. The interviewer asks 2 quick questions");
   await dialog.getByRole("button", { name: "Continue" }).click();
   await expect(dialog.getByText("Here's what we'd build")).toBeVisible();
   await page.screenshot({ path: join(RUN_DIR, "demo1-spec.png") });
+  await shot(page, "3. She confirms the spec. Only the spec reaches the coding agent");
   await dialog.getByRole("button", { name: "Looks right, build it" }).click();
   await expect(dialog.getByRole("status")).toContainText("We're building");
   const confirmedAt = Date.now();
+  await shot(page, "4. It's built on a branch, behind a flag");
 
   await waitForStatus(page, reqId, "preview_ready");
   const firstPreviewAt = Date.now();
   await page.reload();
   await page.getByRole("button", { name: "Your feature is ready" }).click();
   const href0 = (await dialog.getByRole("link", { name: "Try it" }).getAttribute("href")) ?? "";
-  const round0 = await overdueRows(browser, href0);
+  const round0 = await overdueRows(browser, href0, "5. She tries it on a preview with mock data");
 
   await dialog.getByRole("button", { name: /Fix this/ }).click();
   await dialog.getByLabel("What should change?").fill("sort by most overdue");
+  await shot(page, "6. One fix round: sort by most overdue");
   await dialog.getByRole("button", { name: "Send changes" }).click();
   await expect(dialog.getByRole("status")).toContainText("round 1 of 3");
   await waitForStatus(page, reqId, "preview_ready");
   await page.reload();
   await page.getByRole("button", { name: "Your feature is ready" }).click();
   const href1 = (await dialog.getByRole("link", { name: "Try it" }).getAttribute("href")) ?? "";
-  const round1 = await overdueRows(browser, href1);
+  const round1 = await overdueRows(browser, href1, "7. Fixed: the most overdue vehicle is first");
 
   await dialog.getByRole("button", { name: "Looks good" }).click();
   await expect(dialog.getByRole("status")).toContainText("The team will review");
+  await shot(page, "8. Thumbs-up: the PR is ready for review");
   await waitForStatus(page, reqId, "merged");
   const mergedAt = Date.now();
   const view = await (await page.request.get(`/api/totalmod/requests/${reqId}`)).json();
@@ -179,6 +221,8 @@ test("demo 1: request to merged code", async ({ browser }) => {
     ),
   );
   await expectVisibility(page, true);
+  await page.goto("/weekly-maintenance");
+  await shot(page, "9. Merged: on for her only, on real data");
   const tomas = await signIn(browser, "tomas");
   const tomasSees = await seesWeeklyView(tomas);
   const tomasDirect = (await tomas.request.get("/weekly-maintenance")).status();
@@ -250,6 +294,7 @@ test("demo 2: one customer to everyone", async ({ browser }) => {
   await expectVisibility(priya, true);
   await tomas.goto("/weekly-maintenance");
   await tomas.screenshot({ path: join(RUN_DIR, "demo2-ga-tomas.png"), fullPage: true });
+  await shot(tomas, "10. totalmod:rollout-25, then totalmod:ga: on for everyone");
 
   const day = 24 * 60 * 60 * 1000;
   results.demo2 = {
@@ -273,6 +318,7 @@ test("demo 3: refused request", async ({ browser }) => {
   const view = await (await created).json();
   await expect(dialog.getByRole("status")).toContainText("only the team can change");
   await page.screenshot({ path: join(RUN_DIR, "demo3-declined.png") });
+  await shot(page, "11. A request for an admin export is declined. Nothing reaches GitHub");
 
   const sql = postgres(DATABASE_URL, { max: 1 });
   const rows = await sql`select id, status, data from totalmod_requests order by created_at`;
