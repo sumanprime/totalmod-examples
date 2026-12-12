@@ -1,0 +1,3 @@
+# GitHub's language stats (Linguist) treat any examples/ folder as documentation and skip it.
+# In this repo the examples are the code, so count them.
+examples/** -linguist-documentation
