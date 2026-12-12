@@ -2,7 +2,11 @@
 
 A small Next.js notes app: the totalmod demo, with a scripted mode that runs the whole loop with no keys or accounts.
 
-The [totalmod repo](https://github.com/sumanprime/totalmod/tree/main/examples/demo-notes) keeps a copy as its end-to-end test bed and as the app `npx totalmod demo` installs. This copy runs on the published `@totalmod/*` packages from npm. Run the commands below from this folder after `pnpm i` at the repository root.
+![A user requests a word counter, answers two questions, confirms a spec, tries it on a private mock-data preview, asks for a fix and approves it](media/request-a-feature.gif)
+
+<sub>Recorded with `pnpm demo:gif`. The Claude and GitHub calls are stubbed for the recording; the widget, server, preview link and mock-data preview are the real ones. The [totalmod README](https://github.com/sumanprime/totalmod#readme) shows a copy: after re-recording, copy `media/request-a-feature.gif` to `docs/media/` there.</sub>
+
+This is the app `npx totalmod demo` installs, and the [totalmod repo](https://github.com/sumanprime/totalmod) runs this example's e2e suite against its unreleased packages. Both use the commit pinned in totalmod's `packages/cli/demo-source.json`. Here it runs on the published `@totalmod/*` packages from npm. Run the commands below from this folder after `pnpm i` at the repository root.
 
 ## Two modes
 
