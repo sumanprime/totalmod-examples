@@ -1,0 +1,36 @@
+# totalmod.config.yaml for examples/maintenance-ops.
+# Enforced by deterministic CI checks, not by prompts. The GitHub Actions run from the repository
+# root with config_dir: examples/maintenance-ops, so paths and the flags file are written from there.
+model: claude-sonnet-5-5
+requesters: all # all | paying | a list of user ids
+budget:
+  perRequestUsd: 3
+  monthlyUsd: 100
+iterations:
+  max: 3
+paths:
+  # Pages, components and view helpers. The API, auth, the schema, the seed data and anything
+  # admin stay outside, which demo 3 relies on.
+  allowed:
+    - "examples/maintenance-ops/app/**"
+    - "examples/maintenance-ops/components/**"
+    - "examples/maintenance-ops/lib/view/**"
+  blocked:
+    - "examples/maintenance-ops/app/api/**"
+    - "examples/maintenance-ops/app/signin/**"
+    - "examples/maintenance-ops/app/totalmod/**"
+    - "examples/maintenance-ops/lib/auth.ts"
+    - "examples/maintenance-ops/lib/db/**"
+    - "examples/maintenance-ops/migrations/**"
+    - "examples/maintenance-ops/seed/**"
+    - "examples/maintenance-ops/openapi.yaml"
+    - "**/admin/**"
+    - "**/auth/**"
+    - "**/billing/**"
+    - "**/.env*"
+    - ".github/**"
+  maxChangedLines: 600
+flags:
+  file: examples/maintenance-ops/flags/totalmod.flags.json
+  removeAfterDays: 14
+telemetry: true # set false or DO_NOT_TRACK=1 to disable

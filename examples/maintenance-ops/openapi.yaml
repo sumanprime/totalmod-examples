@@ -1,0 +1,413 @@
+openapi: 3.1.0
+info:
+  title: Maintenance Ops API
+  version: 0.1.0
+  description: >-
+    The API behind the maintenance-ops example. The UI reads everything through it. Every call is
+    scoped to the caller's tenant. Errors always have the shape in ErrorBody.
+servers:
+  - url: /api/v1
+tags:
+  - name: tenant
+  - name: session
+  - name: work
+paths:
+  /tenant:
+    get:
+      tags: [tenant]
+      summary: Branding, feature flags and picklist labels for the caller's tenant
+      description: Public, because the sign-in page needs the branding.
+      security: []
+      responses:
+        "200":
+          description: Tenant settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TenantSettings" }
+        "404": { $ref: "#/components/responses/Error" }
+  /users:
+    get:
+      tags: [session]
+      summary: The demo users the sign-in picker offers
+      security: []
+      responses:
+        "200":
+          description: Users of the default tenant
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/UserSummary" }
+  /session:
+    get:
+      tags: [session]
+      summary: The signed-in user, or null
+      security: []
+      responses:
+        "200":
+          description: Session
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+    post:
+      tags: [session]
+      summary: Demo sign-in as one of the listed users
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: Signed in. Sets the session cookie.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "422": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [session]
+      summary: Sign out
+      responses:
+        "204": { description: Signed out }
+  /sites:
+    get:
+      tags: [work]
+      summary: Sites with work order and preventive task counts
+      description: Behind the sitesOverview feature flag.
+      responses:
+        "200":
+          description: Sites
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/SiteSummary" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /assets:
+    get:
+      tags: [work]
+      summary: Assets
+      parameters:
+        - { name: siteId, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { $ref: "#/components/schemas/AssetType" } }
+      responses:
+        "200":
+          description: Assets by name
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AssetSummary" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /assets/{id}:
+    get:
+      tags: [work]
+      summary: One asset with its maintenance plan and work order history
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Asset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /work-orders:
+    get:
+      tags: [work]
+      summary: Filterable, sortable, paged work orders
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/WorkOrderStatus" } }
+        - { name: priority, in: query, schema: { $ref: "#/components/schemas/Priority" } }
+        - { name: siteId, in: query, schema: { type: string } }
+        - { name: assetType, in: query, schema: { $ref: "#/components/schemas/AssetType" } }
+        - name: q
+          in: query
+          description: Matches the title, the work order ID or the asset name.
+          schema: { type: string, maxLength: 100 }
+        - name: overdue
+          in: query
+          description: "true: only orders that are not done and past their due date."
+          schema: { type: string, enum: ["true", "false"] }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [id, title, status, priority, createdAt, dueAt]
+            default: createdAt
+        - name: order
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: One page of work orders
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkOrderPage" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+  /maintenance-plans:
+    get:
+      tags: [work]
+      summary: The preventive maintenance schedule, soonest due first
+      parameters:
+        - { name: siteId, in: query, schema: { type: string } }
+        - { name: assetType, in: query, schema: { $ref: "#/components/schemas/AssetType" } }
+        - { name: assetId, in: query, schema: { type: string } }
+        - name: dueBefore
+          in: query
+          description: Only tasks due on or before this time.
+          schema: { type: string, format: date-time }
+        - name: overdue
+          in: query
+          schema: { type: string, enum: ["true", "false"] }
+      responses:
+        "200":
+          description: Planned tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/MaintenancePlanItem" }
+        "401": { $ref: "#/components/responses/Error" }
+        "422": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: mops_session
+  responses:
+    Error:
+      description: >-
+        unauthenticated (401), feature_disabled (403), not_found (404), validation_failed (422,
+        details maps each field to a message) or internal_error (500).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorBody" }
+  schemas:
+    ErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+              enum:
+                [
+                  unauthenticated,
+                  forbidden,
+                  feature_disabled,
+                  not_found,
+                  validation_failed,
+                  internal_error,
+                ]
+            message: { type: string }
+            details:
+              type: [object, "null"]
+              additionalProperties: { type: string }
+    AssetType: { type: string, enum: [vehicle, hvac, elevator, generator] }
+    WorkOrderStatus: { type: string, enum: [open, in_progress, done] }
+    Priority: { type: string, enum: [low, medium, high, urgent] }
+    UserRole: { type: string, enum: [facility_manager, technician, admin] }
+    Labels:
+      type: object
+      additionalProperties: { type: string }
+    TenantSettings:
+      type: object
+      required: [id, name, branding, features, labels]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        branding:
+          type: object
+          required: [productName, logoText, logoUrl, primaryColor, accentColor]
+          properties:
+            productName: { type: string }
+            logoText: { type: string }
+            logoUrl: { type: [string, "null"] }
+            primaryColor: { type: string, examples: ["#1f6f5c"] }
+            accentColor: { type: string }
+        features:
+          type: object
+          required: [sitesOverview]
+          properties:
+            sitesOverview: { type: boolean }
+        labels:
+          type: object
+          required: [assetType, workOrderStatus, priority, userRole]
+          properties:
+            assetType: { $ref: "#/components/schemas/Labels" }
+            workOrderStatus: { $ref: "#/components/schemas/Labels" }
+            priority: { $ref: "#/components/schemas/Labels" }
+            userRole: { $ref: "#/components/schemas/Labels" }
+    UserSummary:
+      type: object
+      required: [id, name, role, siteId]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        role: { $ref: "#/components/schemas/UserRole" }
+        siteId: { type: [string, "null"] }
+    Session:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - { $ref: "#/components/schemas/UserSummary" }
+            - { type: "null" }
+    SiteSummary:
+      type: object
+      required:
+        [
+          id,
+          name,
+          city,
+          assetCount,
+          openWorkOrders,
+          inProgressWorkOrders,
+          overdueWorkOrders,
+          overduePlans,
+        ]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        city: { type: string }
+        assetCount: { type: integer }
+        openWorkOrders: { type: integer }
+        inProgressWorkOrders: { type: integer }
+        overdueWorkOrders: { type: integer }
+        overduePlans: { type: integer }
+    AssetSummary:
+      type: object
+      required: [id, siteId, siteName, name, type, serialNumber, odometerKm]
+      properties:
+        id: { type: string }
+        siteId: { type: string }
+        siteName: { type: string }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/AssetType" }
+        serialNumber: { type: string }
+        odometerKm:
+          type: [integer, "null"]
+          description: Vehicles only.
+    AssetDetail:
+      allOf:
+        - { $ref: "#/components/schemas/AssetSummary" }
+        - type: object
+          required: [maintenancePlans, workOrders]
+          properties:
+            maintenancePlans:
+              type: array
+              items: { $ref: "#/components/schemas/MaintenancePlanItem" }
+            workOrders:
+              type: array
+              items: { $ref: "#/components/schemas/WorkOrderItem" }
+    MaintenancePlanItem:
+      type: object
+      required:
+        [
+          id,
+          assetId,
+          assetName,
+          assetType,
+          siteId,
+          siteName,
+          task,
+          intervalDays,
+          lastDoneAt,
+          nextDueAt,
+          overdue,
+        ]
+      properties:
+        id: { type: string }
+        assetId: { type: string }
+        assetName: { type: string }
+        assetType: { $ref: "#/components/schemas/AssetType" }
+        siteId: { type: string }
+        siteName: { type: string }
+        task: { type: string }
+        intervalDays: { type: integer }
+        lastDoneAt: { type: string, format: date-time }
+        nextDueAt: { type: string, format: date-time }
+        overdue: { type: boolean }
+    WorkOrderItem:
+      type: object
+      required:
+        [
+          id,
+          title,
+          status,
+          priority,
+          assetId,
+          assetName,
+          assetType,
+          siteId,
+          siteName,
+          assignedTechName,
+          createdAt,
+          dueAt,
+          closedAt,
+          overdue,
+        ]
+      properties:
+        id: { type: string, examples: [WO-1042] }
+        title: { type: string }
+        status: { $ref: "#/components/schemas/WorkOrderStatus" }
+        priority: { $ref: "#/components/schemas/Priority" }
+        assetId: { type: string }
+        assetName: { type: string }
+        assetType: { $ref: "#/components/schemas/AssetType" }
+        siteId: { type: string }
+        siteName: { type: string }
+        assignedTechName:
+          type: [string, "null"]
+          description: The technician's name only. Contact details are never returned.
+        createdAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        closedAt: { type: [string, "null"], format: date-time }
+        overdue: { type: boolean }
+    WorkOrderPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/WorkOrderItem" }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+security:
+  - session: []
