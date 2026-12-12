@@ -7,6 +7,7 @@ Example apps wired to [totalmod](https://github.com/sumanprime/totalmod), the ki
 | Example                                     | What it is                                                                                  | Stack                               |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------- |
 | [maintenance-ops](examples/maintenance-ops) | Work orders, assets and preventive maintenance for a fictional fleet and facilities company | Next.js App Router, Postgres/PGlite |
+| [demo-notes](examples/demo-notes) | A small notes app, with a scripted mode that runs the whole loop with no keys or accounts | Next.js App Router, Postgres/PGlite |
 
 More examples will be added here over time.
 
