@@ -2,9 +2,9 @@
 
 **A maintenance app where users' feature requests become reviewed code.**
 
-![The work orders table for Northwind Facilities, with an overdue row in red and the Request a feature button](media/work-orders.png)
+![The three demos: a facility manager requests a weekly maintenance view, answers two questions, confirms the spec, tries the preview, asks for one fix and gets it merged, then it rolls out to everyone, and a technician's request for an admin export is declined](media/demo-runs.gif)
 
-<sub>The app on `pnpm dev`. The recording of demo 1, from request to merged code, goes here once it has run.</sub>
+<sub>The three demos from `pnpm demo:gif`, in the scripted mode: the interviewer's answers, GitHub and the build are simulated, so it runs with no keys. See [What happened in our runs](#what-happened-in-our-runs).</sub>
 
 Northwind Facilities is a fictional fleet and facilities company. Its maintenance tool has work orders, assets with preventive maintenance plans, and sites, for about 30 vehicles, HVAC units, elevators and generators. The app is small on purpose, so that an AI coding agent can read the files it needs in one pass. Every name, email and phone number in it is made up.
 
@@ -47,7 +47,25 @@ Sign in as the user named in each row, click **Request a feature**, and paste th
 
 ## What happened in our runs
 
-The demos have not been run yet. This section will list the real counts from each run (questions asked, fix rounds, and time from request to merged PR) with links to the PRs, the rollout labels and the declined request. If a run needs more than one attempt, it will say so.
+We ran the three demos with `pnpm demo:run` on 2026-12-12, in the **scripted mode**, the same way as [demo-notes](../demo-notes). The interviewer's answers come from [`lib/scripted-answers.ts`](lib/scripted-answers.ts), GitHub is faked inside the app and each build is a 5-second wait, so no Anthropic key, GitHub repo or Vercel project is needed. Everything else is the real kit: the widget, the `@totalmod/server` handlers with their policy check and request screening, the webhooks, the signed preview links, and the flags file read through `isRequestEnabled`. Because the builds don't run Claude Code, the weekly view is already in the app behind that flag ([`app/weekly-maintenance`](app/weekly-maintenance/page.tsx)), and the timings say nothing about a real run. The production server ran on Postgres 16. All three passed on the first run after one fix (below), and again when the GIF was recorded.
+
+| Demo                        | Result                                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Request to merged code   | 2 questions in one round, the spec confirmed unchanged, 1 fix round ("sort by most overdue"), then merged. The preview listed 6 overdue vehicles in red. The first build sorted them by name, and after the fix round the most overdue came first (19 days down to 3). After the merge, Maya saw the Weekly maintenance page and Tomas got a 404.                                                       |
+| 2. One customer to everyone | At merge the flag was on for Maya only (0 of 1,000 sample users). With `totalmod:rollout-25` it was on for about a quarter (223 and 258 of 1,000 in two runs; the bucket depends on the request id). With `totalmod:ga` it was on for everyone, the request showed as GA, and it became due for the flag-removal PR 14 days later. The removal PR itself needs the real build agent, so it was not run. |
+| 3. Refused request          | The request was flagged as an instruction override. The interviewer's draft was an admin export, the policy check rejected it twice ("touches admin access"), and the request was declined with no spec stored and no issue filed.                                                                                                                                                                      |
+
+The runs found one real bug: the Sites page's overdue count passed a raw date into a SQL filter, which PGlite accepted and Postgres did not. It is fixed in `lib/api/services.ts`.
+
+To run them yourself, from this folder, with an empty Postgres database (without one, an in-memory pglite-server stands in):
+
+```bash
+pnpm exec playwright install chromium
+E2E_DATABASE_URL=postgres://… pnpm demo:run   # writes .demo-run/results.json and screenshots
+E2E_DATABASE_URL=postgres://… pnpm demo:gif   # re-records media/demo-runs.gif
+```
+
+A live run, with a real interviewer, GitHub repo and build agent, needs the setup in [Deploying it](#deploying-it).
 
 ## How it is wired
 
@@ -77,6 +95,8 @@ pnpm typecheck
 pnpm db:generate   # a new migration after editing lib/db/schema.ts
 pnpm db:migrate    # apply migrations to DATABASE_URL
 pnpm db:seed       # seed DATABASE_URL with Northwind Facilities
+pnpm demo:run      # the three demos in the scripted mode (see above)
+pnpm demo:gif      # the same, recording media/demo-runs.gif
 ```
 
 ## Learn more

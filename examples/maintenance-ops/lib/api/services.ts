@@ -65,7 +65,7 @@ export async function listSites(db: Db, tenantId: string, now: Date): Promise<Si
         Number,
       ),
       overdue:
-        sql<number>`count(*) filter (where ${workOrders.status} <> 'done' and ${workOrders.dueAt} < ${now})`.mapWith(
+        sql<number>`count(*) filter (where ${workOrders.status} <> 'done' and ${lt(workOrders.dueAt, now)})`.mapWith(
           Number,
         ),
     })
