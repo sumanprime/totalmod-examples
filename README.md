@@ -44,7 +44,7 @@ The totalmod build and release workflows point at one example through `config_di
 
 ## Contributing
 
-`pnpm lint`, `pnpm typecheck` and `pnpm test` from the root check every example. CI runs them, plus `pnpm build`, on every pull request.
+New examples are welcome. Contributions need a signed [CLA](CLA.md), which lets them be reused in totalmod, its docs and posts; see [CONTRIBUTING.md](CONTRIBUTING.md). `pnpm lint`, `pnpm typecheck` and `pnpm test` from the root check every example. CI runs them, plus `pnpm build`, on every pull request.
 
 ## License
 
