@@ -6,7 +6,7 @@ New examples and fixes are welcome. A few things first:
 2. **Commit under your own GitHub account.** Keeping `Co-Authored-By: Claude` on AI-assisted commits is fine, but a PR whose commits are all authored by Claude or a bot can't be signed for and fails the check.
 3. **Follow the example conventions** in the [README](README.md#adding-an-example): one app per folder under `examples/`, fictional companies and people, dates relative to today, and real counts only in "What happened in our runs".
 4. **One example or fix per PR.** Open an issue first for anything larger than a fix, so we can agree on the approach.
-5. **Before you push:** `pnpm lint && pnpm typecheck && pnpm test`. CI runs the same, plus `pnpm build`.
+5. **Before you push:** `pnpm lint && pnpm check:examples && pnpm typecheck && pnpm test`. CI runs the same, plus `pnpm build`.
 
 ## Workflows on `pull_request_target`
 
